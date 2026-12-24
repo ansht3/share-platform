@@ -1,0 +1,23 @@
+# Pass It On — Live Phase Tracker
+
+- [x] **Phase 0: Scaffold**
+  - [x] Initialize git repository and monorepo workspace (`pnpm` + Turborepo)
+  - [x] Create 8 specialized subagent definitions under `.agents/agents/`
+  - [x] Author architecture, roadmap, and phase tracker under `plans/`
+- [ ] **Phase 1: Schema & Contracts (`@db-architect`)**
+  - [ ] PostgreSQL 16 + PostGIS + H3 migrations (`001`–`005`)
+  - [ ] PgBouncer config & neighborhood seeds
+  - [ ] `packages/shared` Zod contracts & geo utilities
+- [ ] **Phase 2: Parallel Backend**
+  - [ ] `@auth-security`: Phone OTP, RS256 JWT, rotating refresh tokens, rate limiting, DTO scrubber
+  - [ ] `@listings-feed`: Jittered listings, PostGIS + H3 radius feed, Redis H3 cache, 14-day expiry
+  - [ ] `@claims-chat`: Atomic `FOR UPDATE` claims, 5-claim cap, gated REST/WS chat, reviews, BullMQ FCM
+  - [ ] `@media-ai`: R2/S3 WebP presign, Gemini Vision moderation/auto-tag, report auto-hide
+- [ ] **Phase 3: Parallel Mobile & Infra**
+  - [ ] `@mobile-ui`: 4-tab Expo Router app, WebP compression, optimistic TanStack Query, pickup chat
+  - [ ] `@devops-deploy`: Docker Compose, distroless Dockerfile, Terraform modules, GitHub Actions, OTel
+- [ ] **Phase 4: Verification (`@qa-verifier`)**
+  - [ ] Workspace `typecheck` & `lint`
+  - [ ] E2E lifecycle test suite
+  - [ ] k6 feed smoke test (< 50 ms p95)
+  - [ ] Docker & Terraform validation
