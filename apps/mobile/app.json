@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Pass It On",
+    "slug": "pass-it-on",
+    "scheme": "passiton",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "org.passiton.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Used to show nearby free items. Your address is always jittered 300-500m."
+      }
+    },
+    "android": {
+      "package": "org.passiton.app",
+      "permissions": ["ACCESS_COARSE_LOCATION"]
+    },
+    "plugins": ["expo-router"]
+  }
+}
