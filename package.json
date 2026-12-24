@@ -1,0 +1,36 @@
+{
+  "name": "pass-it-on",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pass It On — hyperlocal freecycling platform monorepo",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:api": "pnpm --filter @pass-it-on/api dev",
+    "dev:mobile": "pnpm --filter @pass-it-on/mobile start",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter @pass-it-on/tests test:e2e",
+    "test:load": "pnpm --filter @pass-it-on/tests test:load",
+    "stack:up": "docker compose up -d",
+    "stack:down": "docker compose down",
+    "db:migrate": "node db/scripts/migrate.mjs",
+    "db:seed": "node db/scripts/seed.mjs",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,yml,yaml}\""
+  },
+  "devDependencies": {
+    "eslint": "^8.57.1",
+    "@typescript-eslint/eslint-plugin": "^7.18.0",
+    "@typescript-eslint/parser": "^7.18.0",
+    "prettier": "^3.4.2",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
