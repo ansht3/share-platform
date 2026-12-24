@@ -18,6 +18,10 @@ import { ChatService } from './modules/chat/chat.service.js';
 import { registerChatRoutes } from './modules/chat/chat.routes.js';
 import { ReviewsService } from './modules/reviews/reviews.service.js';
 import { registerReviewsRoutes } from './modules/reviews/reviews.routes.js';
+import { R2StorageService } from './modules/media/r2-storage.service.js';
+import { GeminiVisionModerationService } from './modules/moderation/gemini-vision.service.js';
+import { ReportsService } from './modules/reports/reports.service.js';
+import { registerMediaAndModerationRoutes } from './modules/media/media.routes.js';
 
 export interface AppContext {
   config: AppConfig;
@@ -31,6 +35,9 @@ export interface AppContext {
   claimsService: ClaimsService;
   chatService: ChatService;
   reviewsService: ReviewsService;
+  r2Service: R2StorageService;
+  moderationService: GeminiVisionModerationService;
+  reportsService: ReportsService;
 }
 
 export interface BuiltApp {
@@ -51,6 +58,9 @@ export async function buildApp(overrides: Partial<AppConfig> = {}): Promise<Buil
   const claimsService = new ClaimsService(db, listingsService, pushQueue);
   const chatService = new ChatService(db, pushQueue);
   const reviewsService = new ReviewsService(db);
+  const r2Service = new R2StorageService(config);
+  const moderationService = new GeminiVisionModerationService(config);
+  const reportsService = new ReportsService(db, listingsService);
 
   const app = Fastify({ logger: false });
 
@@ -100,6 +110,7 @@ export async function buildApp(overrides: Partial<AppConfig> = {}): Promise<Buil
   registerClaimsRoutes(app, { db, claimsService, crypto });
   registerChatRoutes(app, { chatService, crypto });
   registerReviewsRoutes(app, { reviewsService, crypto });
+  registerMediaAndModerationRoutes(app, { r2Service, moderationService, reportsService, crypto });
 
   app.addHook('onClose', async () => {
     await Promise.all([db.close(), redis.close()]);
@@ -119,6 +130,9 @@ export async function buildApp(overrides: Partial<AppConfig> = {}): Promise<Buil
       claimsService,
       chatService,
       reviewsService,
+      r2Service,
+      moderationService,
+      reportsService,
     },
   };
 }
