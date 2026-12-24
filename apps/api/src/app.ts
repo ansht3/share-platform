@@ -9,6 +9,8 @@ import { registerSecurityPlugins } from './plugins/security.js';
 import { createOtpProvider } from './modules/auth/otp-provider.js';
 import { AuthService } from './modules/auth/auth.service.js';
 import { registerAuthRoutes } from './modules/auth/auth.routes.js';
+import { ListingsService } from './modules/listings/listings.service.js';
+import { registerListingsRoutes } from './modules/listings/listings.routes.js';
 
 export interface AppContext {
   config: AppConfig;
@@ -17,6 +19,7 @@ export interface AppContext {
   crypto: CryptoService;
   telemetry: TelemetryService;
   authService: AuthService;
+  listingsService: ListingsService;
 }
 
 export interface BuiltApp {
@@ -32,6 +35,7 @@ export async function buildApp(overrides: Partial<AppConfig> = {}): Promise<Buil
   const crypto = new CryptoService(config);
   const otpProvider = createOtpProvider(config);
   const authService = new AuthService(config, db, redis, crypto, otpProvider);
+  const listingsService = new ListingsService(db, redis);
 
   const app = Fastify({ logger: false });
 
@@ -77,6 +81,7 @@ export async function buildApp(overrides: Partial<AppConfig> = {}): Promise<Buil
   app.get('/metrics', async () => ({ metrics: telemetry.getMetricsSnapshot() }));
 
   registerAuthRoutes(app, { authService, crypto });
+  registerListingsRoutes(app, { listingsService, crypto });
 
   app.addHook('onClose', async () => {
     await Promise.all([db.close(), redis.close()]);
@@ -84,6 +89,6 @@ export async function buildApp(overrides: Partial<AppConfig> = {}): Promise<Buil
 
   return {
     app,
-    ctx: { config, db, redis, crypto, telemetry, authService },
+    ctx: { config, db, redis, crypto, telemetry, authService, listingsService },
   };
 }
