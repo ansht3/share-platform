@@ -11,6 +11,13 @@ import { AuthService } from './modules/auth/auth.service.js';
 import { registerAuthRoutes } from './modules/auth/auth.routes.js';
 import { ListingsService } from './modules/listings/listings.service.js';
 import { registerListingsRoutes } from './modules/listings/listings.routes.js';
+import { PushNotificationQueue } from './modules/notifications/push-queue.js';
+import { ClaimsService } from './modules/claims/claims.service.js';
+import { registerClaimsRoutes } from './modules/claims/claims.routes.js';
+import { ChatService } from './modules/chat/chat.service.js';
+import { registerChatRoutes } from './modules/chat/chat.routes.js';
+import { ReviewsService } from './modules/reviews/reviews.service.js';
+import { registerReviewsRoutes } from './modules/reviews/reviews.routes.js';
 
 export interface AppContext {
   config: AppConfig;
@@ -20,6 +27,10 @@ export interface AppContext {
   telemetry: TelemetryService;
   authService: AuthService;
   listingsService: ListingsService;
+  pushQueue: PushNotificationQueue;
+  claimsService: ClaimsService;
+  chatService: ChatService;
+  reviewsService: ReviewsService;
 }
 
 export interface BuiltApp {
@@ -36,6 +47,10 @@ export async function buildApp(overrides: Partial<AppConfig> = {}): Promise<Buil
   const otpProvider = createOtpProvider(config);
   const authService = new AuthService(config, db, redis, crypto, otpProvider);
   const listingsService = new ListingsService(db, redis);
+  const pushQueue = new PushNotificationQueue(config, telemetry);
+  const claimsService = new ClaimsService(db, listingsService, pushQueue);
+  const chatService = new ChatService(db, pushQueue);
+  const reviewsService = new ReviewsService(db);
 
   const app = Fastify({ logger: false });
 
@@ -82,6 +97,9 @@ export async function buildApp(overrides: Partial<AppConfig> = {}): Promise<Buil
 
   registerAuthRoutes(app, { authService, crypto });
   registerListingsRoutes(app, { listingsService, crypto });
+  registerClaimsRoutes(app, { db, claimsService, crypto });
+  registerChatRoutes(app, { chatService, crypto });
+  registerReviewsRoutes(app, { reviewsService, crypto });
 
   app.addHook('onClose', async () => {
     await Promise.all([db.close(), redis.close()]);
@@ -89,6 +107,18 @@ export async function buildApp(overrides: Partial<AppConfig> = {}): Promise<Buil
 
   return {
     app,
-    ctx: { config, db, redis, crypto, telemetry, authService, listingsService },
+    ctx: {
+      config,
+      db,
+      redis,
+      crypto,
+      telemetry,
+      authService,
+      listingsService,
+      pushQueue,
+      claimsService,
+      chatService,
+      reviewsService,
+    },
   };
 }
