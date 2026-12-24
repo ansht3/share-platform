@@ -1,0 +1,10 @@
+node_modules
+dist
+.turbo
+.git
+.env
+coverage
+*.log
+apps/mobile
+infra
+tests
