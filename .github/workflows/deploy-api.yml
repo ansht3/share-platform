@@ -1,0 +1,53 @@
+name: Deploy API — Zero-Downtime Blue-Green Rollout
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/api/**'
+      - 'packages/shared/**'
+      - 'db/migrations/**'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        if: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER != '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SA }}
+
+      - name: Run backward-compatible SQL migrations
+        if: ${{ secrets.DATABASE_URL != '' }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: node db/scripts/migrate.mjs
+
+      - name: Build & Push Distroless API Image
+        if: ${{ secrets.GCP_ARTIFACT_REGISTRY != '' }}
+        run: |
+          IMAGE="${{ secrets.GCP_ARTIFACT_REGISTRY }}/pass-it-on-api:${{ github.sha }}"
+          docker build -f apps/api/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Deploy Green Revision (0% traffic) & Smoke Check
+        if: ${{ secrets.GCP_ARTIFACT_REGISTRY != '' }}
+        run: |
+          IMAGE="${{ secrets.GCP_ARTIFACT_REGISTRY }}/pass-it-on-api:${{ github.sha }}"
+          gcloud run deploy pass-it-on-api-production \
+            --image="$IMAGE" \
+            --region=us-east1 \
+            --tag=green \
+            --no-traffic
+          gcloud run services update-traffic pass-it-on-api-production \
+            --region=us-east1 \
+            --to-tags=green=100

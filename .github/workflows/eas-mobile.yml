@@ -1,0 +1,33 @@
+name: Mobile — Expo EAS Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/shared/**'
+  workflow_dispatch:
+
+jobs:
+  eas-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pass-it-on/mobile typecheck
+      - uses: expo/expo-github-action@v8
+        if: ${{ secrets.EXPO_TOKEN != '' }}
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Trigger EAS Preview Build
+        if: ${{ secrets.EXPO_TOKEN != '' }}
+        working-directory: apps/mobile
+        run: eas build --platform all --profile preview --non-interactive --no-wait
