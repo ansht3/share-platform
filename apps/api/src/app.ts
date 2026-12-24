@@ -1,0 +1,89 @@
+import Fastify, { type FastifyInstance } from 'fastify';
+import websocket from '@fastify/websocket';
+import { loadConfig, type AppConfig } from './core/config.js';
+import { CryptoService } from './core/crypto.js';
+import { DatabaseContext } from './core/db.js';
+import { createRedisClient, type RedisLike } from './core/redis.js';
+import { TelemetryService } from './core/telemetry.js';
+import { registerSecurityPlugins } from './plugins/security.js';
+import { createOtpProvider } from './modules/auth/otp-provider.js';
+import { AuthService } from './modules/auth/auth.service.js';
+import { registerAuthRoutes } from './modules/auth/auth.routes.js';
+
+export interface AppContext {
+  config: AppConfig;
+  db: DatabaseContext;
+  redis: RedisLike;
+  crypto: CryptoService;
+  telemetry: TelemetryService;
+  authService: AuthService;
+}
+
+export interface BuiltApp {
+  app: FastifyInstance;
+  ctx: AppContext;
+}
+
+export async function buildApp(overrides: Partial<AppConfig> = {}): Promise<BuiltApp> {
+  const config: AppConfig = { ...loadConfig(), ...overrides };
+  const telemetry = new TelemetryService(config);
+  const db = new DatabaseContext(config);
+  const redis = createRedisClient(config);
+  const crypto = new CryptoService(config);
+  const otpProvider = createOtpProvider(config);
+  const authService = new AuthService(config, db, redis, crypto, otpProvider);
+
+  const app = Fastify({ logger: false });
+
+  await app.register(websocket);
+  await registerSecurityPlugins(app, { config, crypto, redis });
+
+  // OpenTelemetry latency hook
+  app.addHook('onRequest', async (req) => {
+    (req as unknown as { _spanStart?: number })._spanStart = performance.now();
+  });
+  app.addHook('onResponse', async (req, reply) => {
+    const start = (req as unknown as { _spanStart?: number })._spanStart;
+    if (start !== undefined) {
+      const durationMs = performance.now() - start;
+      const route = req.routeOptions?.url || req.url;
+      telemetry.recordLatency(`${req.method} ${route}`, durationMs);
+      telemetry.logger.info(
+        { method: req.method, route, statusCode: reply.statusCode, durationMs: Number(durationMs.toFixed(2)) },
+        'http.request',
+      );
+    }
+  });
+
+  app.setErrorHandler((err, _req, reply) => {
+    telemetry.captureException(err);
+    const fastifyErr = err as { statusCode?: number; message?: string };
+    const statusCode = fastifyErr.statusCode || 500;
+    reply.code(statusCode).send({
+      error: statusCode >= 500 ? 'internal_error' : 'request_error',
+      message: statusCode >= 500 ? 'Internal server error' : (fastifyErr.message || 'Bad request'),
+    });
+  });
+
+  // Liveness & readiness probes for Cloud Run / ECS / Kubernetes
+  app.get('/health/live', async () => ({ status: 'alive', service: config.otelServiceName }));
+  app.get('/health/ready', async (_req, reply) => {
+    const dbHealthy = await db.healthCheck();
+    if (!dbHealthy) {
+      return reply.code(503).send({ status: 'not_ready' });
+    }
+    return { status: 'ready', storageMode: db.mode };
+  });
+  app.get('/metrics', async () => ({ metrics: telemetry.getMetricsSnapshot() }));
+
+  registerAuthRoutes(app, { authService, crypto });
+
+  app.addHook('onClose', async () => {
+    await Promise.all([db.close(), redis.close()]);
+  });
+
+  return {
+    app,
+    ctx: { config, db, redis, crypto, telemetry, authService },
+  };
+}
